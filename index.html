@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Contador de vidas Magic</title>
+<meta name="claude:search" content="Contador de vidas para Magic: The Gathering a dos jugadores, pensado para dejar el móvil en la mesa con la pantalla partida, una mitad girada hacia el rival. Se tocan los lados de cada número para sumar o restar vidas, con contadores de veneno y daño de comandante, marcador de victorias y una marca del jugador que empieza. Parecido a apps como Lifetap o Lotus.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0b09">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vidas MTG">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0b09;--ink:#f3e9d2;--gold:#d4af6a;--gold2:#8a6a32;--mid:#16120e;--serif:"Cinzel",Georgia,serif;--text:"Cormorant Garamond",Georgia,serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:600 18px/1.3 var(--text);overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+#app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+
+/* Mitades de jugador: losa de color con grano y marco dorado doble */
+.p{position:relative;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;color:var(--t);padding:16px max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left));
+ background:radial-gradient(110% 75% at 50% 45%,var(--c2),var(--c) 55%,var(--c3)),var(--c);
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(110% 75% at 50% 45%,var(--c2),var(--c) 55%,var(--c3))}
+.p.top{transform:rotate(180deg);padding-bottom:max(14px,env(safe-area-inset-top))}
+.p.bot{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.p::before{content:"";position:absolute;inset:7px;border:2px solid var(--fr);border-radius:14px;box-shadow:inset 0 0 0 4px transparent,inset 0 0 0 5px var(--fr2),inset 0 0 40px rgba(0,0,0,.35);pointer-events:none;z-index:0}
+.p::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:
+ radial-gradient(circle at 7px 7px,var(--fr) 0 5px,transparent 6px) top left/24px 24px no-repeat,
+ radial-gradient(circle at 17px 7px,var(--fr) 0 5px,transparent 6px) top right/24px 24px no-repeat,
+ radial-gradient(circle at 7px 17px,var(--fr) 0 5px,transparent 6px) bottom left/24px 24px no-repeat,
+ radial-gradient(circle at 17px 17px,var(--fr) 0 5px,transparent 6px) bottom right/24px 24px no-repeat}
+.c-w{--c:#d8c79c;--c2:#efe3c2;--c3:#a8915f;--t:#2b2116;--fr:#7a5a26;--fr2:rgba(122,90,38,.45)}
+.c-u{--c:#163e70;--c2:#2a64a3;--c3:#0a1d38;--t:#f3e9d2;--fr:var(--gold);--fr2:rgba(212,175,106,.4)}
+.c-b{--c:#221b25;--c2:#3b2f40;--c3:#0c090d;--t:#f3e9d2;--fr:var(--gold);--fr2:rgba(212,175,106,.4)}
+.c-r{--c:#7e1f18;--c2:#b13a22;--c3:#3c0d0a;--t:#f3e9d2;--fr:var(--gold);--fr2:rgba(212,175,106,.4)}
+.c-g{--c:#1f4b30;--c2:#33734a;--c3:#0c2416;--t:#f3e9d2;--fr:var(--gold);--fr2:rgba(212,175,106,.4)}
+.head{position:relative;z-index:2;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 6px}
+.name{font:700 21px/1 var(--serif);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.c-w .name{text-shadow:none}
+.wins{display:flex;gap:6px}
+.wins i{width:13px;height:13px;transform:rotate(45deg);border:2px solid var(--fr);opacity:.85}
+.wins i.on{background:var(--fr);box-shadow:0 0 8px var(--fr)}
+.start{margin-left:auto;display:flex;align-items:center;gap:7px;font:700 15px/1.1 var(--serif);background:linear-gradient(#2a2016,#120d08);color:var(--gold);border:1.5px solid var(--gold);padding:4px 12px 4px 6px;border-radius:999px;min-height:38px;box-shadow:0 2px 6px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);text-align:left}
+.start svg{width:24px;height:24px;flex:none}
+.start small{display:block;font:600 14px/1.1 var(--text);color:#e9dcc0;letter-spacing:0}
+.start.hide{visibility:hidden}
+
+.life{position:relative;display:grid;grid-template-columns:1fr 1fr}
+.tap{position:relative;z-index:1;display:flex;align-items:center;font:400 clamp(36px,9vmin,60px)/1 var(--serif);opacity:.6;padding:0 8px}
+.tap.minus{justify-content:flex-start}.tap.plus{justify-content:flex-end}
+.tap:active{background:radial-gradient(closest-side,rgba(255,255,255,.12),transparent)}
+.num{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:1}
+.num>*{grid-area:1/1}
+.emb{width:min(70%,52vmin,34vh);aspect-ratio:1;opacity:.13;color:var(--t)}
+.emb svg{width:100%;height:100%}
+.num b{font:900 clamp(86px,min(31vmin,27vh),240px)/.9 var(--serif);font-variant-numeric:lining-nums;text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 30px rgba(0,0,0,.35)}
+.c-w .num b{text-shadow:0 2px 0 rgba(255,255,255,.5)}
+.delta{align-self:start;margin-top:4%;font:700 clamp(24px,6vmin,40px)/1 var(--serif);opacity:0;transition:opacity .25s}
+.delta.show{opacity:.9}
+
+.extras{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.chip{display:flex;align-items:center;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.25));border:1.5px solid var(--fr2);border-radius:10px;font-size:18px}
+.c-w .chip{background:rgba(60,40,10,.1)}
+.chip span{padding:0 4px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.chip span b{font:700 22px/1 var(--serif);min-width:1.2em;text-align:center}
+.chip svg{width:19px;height:19px}
+.chip button{width:44px;height:44px;font:700 26px/1 var(--serif);opacity:.8}
+.chip.warn{border-color:var(--fr);box-shadow:0 0 12px var(--fr2)}
+
+.dead{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(closest-side,rgba(30,10,8,.88),rgba(6,4,3,.95));color:var(--ink);text-align:center;padding:16px}
+.p.lost .dead{display:flex}
+.dead h2{margin:0;font:900 clamp(40px,10vmin,64px)/1.05 var(--serif);color:var(--gold);letter-spacing:.05em}
+.dead p{margin:0;font-size:20px;opacity:.85;font-style:italic}
+
+/* Barra central: listón de piedra con filo dorado */
+.mid{position:relative;z-index:3;display:flex;justify-content:center;align-items:center;gap:6px;background:linear-gradient(#1d1712,#0e0b08);border-block:2px solid var(--gold2);box-shadow:0 0 0 1px #000,0 0 18px rgba(0,0,0,.7);padding:3px max(10px,env(safe-area-inset-left));color:var(--gold)}
+.mid button{width:48px;height:44px;display:grid;place-items:center;border-radius:10px}
+.mid button:active{background:rgba(212,175,106,.15)}
+.mid svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mid .game{font:700 15px/1 var(--serif);letter-spacing:.06em;padding:0 8px;white-space:nowrap;color:#e9dcc0}
+.mid button:disabled{opacity:.3}
+
+/* Hojas modales: pergamino oscuro con marco */
+.sheet{position:fixed;inset:0;z-index:10;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6)}
+.sheet.open{display:flex}
+.card{width:min(520px,100%);max-height:92%;overflow:auto;background:radial-gradient(120% 60% at 50% 0%,#2a2118,#15110d);color:var(--ink);border:2px solid var(--gold2);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:inset 0 0 0 4px #15110d,inset 0 0 0 5px rgba(212,175,106,.35);padding:20px max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom))}
+.card h2{margin:0 0 4px;font:700 28px/1.1 var(--serif);color:var(--gold)}
+.card h3{margin:20px 0 8px;font:700 16px/1.2 var(--serif);color:#c8b48a;letter-spacing:.04em}
+.card p{margin:4px 0 0;opacity:.8;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:44px;padding:8px 16px;border-radius:8px;background:linear-gradient(#2e251b,#1d1711);border:1.5px solid #5a4528;font:700 17px/1.1 var(--serif);color:#eadfc6}
+.opt.on{background:linear-gradient(#e6c887,#b98f45);color:#1a120a;border-color:#f0d9a0}
+.opt.wide{flex:1 1 140px}
+.sw{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--c2),var(--c) 60%,var(--c3));border:2px solid #5a4528}
+.sw.on{border-color:var(--gold);box-shadow:0 0 0 3px #15110d,0 0 0 5px var(--gold)}
+.card input{width:100%;font:700 18px var(--serif);padding:10px 12px;border-radius:8px;border:1.5px solid #5a4528;background:#0f0c09;color:var(--ink);user-select:text;-webkit-user-select:text}
+.pl{display:grid;gap:8px;margin-top:6px}
+.close{margin-top:18px;width:100%}
+.note{font-size:16px;opacity:.65;margin-top:16px;font-style:italic}
+
+.sheet.center{align-items:center;padding:16px}
+.inst{border-radius:18px;border-bottom:2px solid var(--gold2);text-align:center}
+.inst .logo{display:block;margin:0 auto 10px;border-radius:22px;box-shadow:0 0 0 2px var(--gold2),0 8px 24px rgba(0,0,0,.6)}
+.steps{text-align:left;margin:16px 0 0;padding-left:1.4em;font-size:19px;line-height:1.45}
+.steps li{margin:6px 0}.steps b{color:var(--gold)}
+.ico{width:20px;height:20px;vertical-align:-3px;color:var(--gold)}
+.tabs{justify-content:center;margin-top:16px}.tabs .opt{font-size:14px;min-height:40px}
+.never{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px;font-size:16px;opacity:.75}
+.never input{width:20px;height:20px;accent-color:#c99a4b}
+/* Sorteo: medallón dorado */
+.coin{width:124px;height:124px;margin:16px auto 6px;border-radius:50%;display:grid;place-items:center;font:900 56px/1 var(--serif);color:#3a2a12;background:radial-gradient(circle at 35% 30%,#f6e2a8,#c79a4c 55%,#7a5a26);box-shadow:inset 0 0 0 6px rgba(122,90,38,.6),inset 0 0 0 8px #f0d9a0,0 6px 18px rgba(0,0,0,.6)}
+.coin.spin{animation:sp .9s ease-out}
+@keyframes sp{from{transform:rotateY(0)}to{transform:rotateY(1440deg)}}
+@media(prefers-reduced-motion:reduce){.coin.spin{animation:none}.delta{transition:none}}
+@media(max-width:440px),(orientation:landscape) and (max-height:500px){.extras .lbl{display:none}.extras{gap:6px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="p top" id="p0" aria-label="Rival"></section>
+  <nav class="mid" aria-label="Controles">
+    <button id="bUndo" aria-label="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button id="bNew" aria-label="Nueva partida"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+    <span class="game" id="game"></span>
+    <button id="bCoin" aria-label="Sortear quién empieza"><svg viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l18 10M21 7 3 17"/></svg></button>
+    <button id="bSet" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </nav>
+  <section class="p bot" id="p1" aria-label="Yo"></section>
+</div>
+
+<div class="sheet center" id="sInst"><div class="card inst">
+  <img src="icons/icon-192.png" alt="" class="logo" width="96" height="96">
+  <h2>Instala Vidas MTG</h2>
+  <p>Instálala en tu móvil para abrirla a pantalla completa, desde un icono y sin conexión.</p>
+  <div id="instAndroid">
+    <button class="opt on wide close" id="bInstall" hidden>Instalar ahora</button>
+    <ol class="steps" id="andSteps">
+      <li>Abre esta página en <b>Chrome</b>.</li>
+      <li>Toca el menú <b>⋮</b> arriba a la derecha.</li>
+      <li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li>
+    </ol>
+  </div>
+  <ol class="steps" id="instIos">
+    <li>Abre esta página en <b>Safari</b>.</li>
+    <li>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg> en la barra de abajo.</li>
+    <li>Baja y elige <b>Añadir a pantalla de inicio</b>.</li>
+    <li>Toca <b>Añadir</b>. Ábrela desde el icono nuevo.</li>
+  </ol>
+  <div class="row tabs"><button class="opt" id="tAnd">Android</button><button class="opt" id="tIos">iPhone / iPad</button></div>
+  <button class="opt close" id="bLater">Seguir en el navegador</button>
+  <label class="never"><input type="checkbox" id="never"> No volver a mostrar</label>
+</div></div>
+
+<div class="sheet" id="sEnd"><div class="card">
+  <h2>¿Quién ganó esta partida?</h2>
+  <p>Se suma la victoria y empieza la siguiente.</p>
+  <div class="row" style="margin-top:14px" id="endBtns"></div>
+  <button class="opt close" data-close>Cancelar</button>
+</div></div>
+
+<div class="sheet" id="sCoin"><div class="card" style="text-align:center">
+  <h2>¿Quién empieza?</h2>
+  <p id="coinTxt">Sortea o elige a mano.</p>
+  <div class="coin" id="coin">?</div>
+  <div class="row" style="justify-content:center;margin-top:10px">
+    <button class="opt wide" id="bRoll">Sortear</button>
+  </div>
+  <div class="row" style="margin-top:8px" id="pickBtns"></div>
+  <button class="opt close" data-close>Cerrar</button>
+</div></div>
+
+<div class="sheet" id="sSet"><div class="card">
+  <h2>Ajustes</h2>
+  <h3>Vidas iniciales</h3>
+  <div class="row" id="lifeOpts"></div>
+  <p id="lifeHint"></p>
+  <h3>Quién empieza la siguiente partida</h3>
+  <div class="row" id="ruleOpts"></div>
+  <p id="ruleHint"></p>
+  <h3>Jugadores</h3>
+  <div id="players"></div>
+  <h3>Contadores extra</h3>
+  <div class="row" id="extraOpts"></div>
+  <div class="row" style="margin-top:22px">
+    <button class="opt wide" id="bResetMatch">Reiniciar marcador</button>
+    <button class="opt wide" id="bHowInst">Cómo instalar</button>
+  </div>
+  <button class="opt close on" data-close>Listo</button>
+  <p class="note">Toca a la izquierda del número para restar y a la derecha para sumar. Mantén pulsado para ir de 10 en 10. La pantalla se mantiene encendida mientras la app está abierta.</p>
+</div></div>
+
+<script>
+{
+const KEY='mtg-vidas-v1';
+const COLORS=[['w','Blanco'],['u','Azul'],['b','Negro'],['r','Rojo'],['g','Verde']];
+const LIVES=[[20,'Estándar / 1 contra 1'],[25,'Brawl 1 contra 1'],[30,'Brawl multijugador'],[40,'Commander']];
+const RULES=[['alt','Alternar'],['loser','El que pierde']];
+const ICON_START='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>';
+const ICON_POISON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-3 4.2-6 7.6-6 11.2A6 6 0 0 0 12 19a6 6 0 0 0 6-5.8C18 9.6 15 6.2 12 2z"/><rect x="11" y="19" width="2" height="3"/></svg>';
+const EMB={
+w:'<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="17"/><g stroke="currentColor" stroke-width="6" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(a=>`<path transform="rotate(${a} 50 50)" d="M50 6v18"/>`).join('')+'</g></svg>',
+u:'<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6C38 28 22 44 22 62a28 28 0 0 0 56 0C78 44 62 28 50 6z"/></svg>',
+b:'<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 8C28 8 16 24 16 44c0 12 6 20 12 25v15h10v-8h8v8h8v-8h8v8h10V69c6-5 12-13 12-25C84 24 72 8 50 8zM35 38a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm30 0a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM50 58l6 10H44z" fill-rule="evenodd"/></svg>',
+r:'<svg viewBox="0 0 100 100" fill="currentColor"><path d="M52 4c4 18-14 24-14 42 0 6 3 10 6 12-8-2-14-10-12-22C18 46 16 58 16 66c0 18 15 30 34 30s34-12 34-30c0-20-18-30-16-48-8 6-10 14-8 22-6-12-2-26-8-36z"/></svg>',
+g:'<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 4C34 4 24 16 24 28c-10 4-14 12-12 22 2 12 14 18 26 16v18H30v8h40v-8h-8V66c12 2 24-4 26-16 2-10-2-18-12-22C76 16 66 4 50 4z"/></svg>'};
+const ICON_CMD='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4 3 5-7 5 7 4-3-2 11H5z"/></svg>';
+
+const fresh=life=>({life,poison:0,cmd:0});
+const def=()=>({cfg:{life:20,rule:'alt',names:['Rival','Yo'],colors:['u','r'],extras:'auto'},p:[{...fresh(20),wins:0},{...fresh(20),wins:0}],starter:null,game:1,lastLoser:null,done:false});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||def()}catch(e){S=def()}
+const hist=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>300)hist.shift()};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const showCmd=()=>S.cfg.extras==='all'||(S.cfg.extras==='auto'&&S.cfg.life>=30);
+const showPoison=()=>S.cfg.extras!=='none';
+
+const lostReason=i=>{const q=S.p[i];
+  if(q.life<=0)return'Sin vidas';
+  if(q.poison>=10)return'10 contadores de veneno';
+  if(showCmd()&&q.cmd>=21)return'21 de daño de comandante';
+  return'';};
+
+function buildPlayer(i){
+  const el=$('p'+i);
+  el.className='p '+(i?'bot':'top')+' c-'+S.cfg.colors[i];
+  el.innerHTML=`
+  <div class="head">
+    <span class="name">${esc(S.cfg.names[i])}</span>
+    <span class="wins" data-wins></span>
+    <button class="start" data-start aria-label="Marca de quién empieza">${ICON_START}<span>Empieza<small>No roba en su 1.er turno</small></span></button>
+  </div>
+  <div class="life">
+    <button class="tap minus" data-d="-1" aria-label="Restar vida">−</button>
+    <button class="tap plus" data-d="1" aria-label="Sumar vida">+</button>
+    <div class="num"><span class="emb">${EMB[S.cfg.colors[i]]}</span><b data-life></b><span class="delta" data-delta></span></div>
+  </div>
+  <div class="extras">
+    ${showPoison()?`<div class="chip" data-chip="poison"><button data-k="poison" data-d="-1" aria-label="Quitar veneno">−</button><span>${ICON_POISON}<b data-v="poison"></b><em class="lbl" style="font-style:normal;opacity:.8">/10</em></span><button data-k="poison" data-d="1" aria-label="Añadir veneno">+</button></div>`:''}
+    ${showCmd()?`<div class="chip" data-chip="cmd"><button data-k="cmd" data-d="-1" aria-label="Quitar daño de comandante">−</button><span>${ICON_CMD}<b data-v="cmd"></b><em class="lbl" style="font-style:normal;opacity:.8">/21</em></span><button data-k="cmd" data-d="1" aria-label="Añadir daño de comandante">+</button></div>`:''}
+  </div>
+  <div class="dead"><h2>Derrota</h2><p data-why></p><button class="opt on" data-next>Siguiente partida</button><button class="opt" data-revive>Deshacer</button></div>`;
+  bindPlayer(i,el);
+}
+
+function render(){
+  for(const i of[0,1]){
+    const el=$('p'+i),q=S.p[i];
+    el.querySelector('[data-life]').textContent=q.life;
+    el.querySelectorAll('[data-v]').forEach(b=>{b.textContent=q[b.dataset.v]});
+    const pc=el.querySelector('[data-chip=poison]');if(pc)pc.classList.toggle('warn',q.poison>=7);
+    const cc=el.querySelector('[data-chip=cmd]');if(cc)cc.classList.toggle('warn',q.cmd>=15);
+    el.querySelector('[data-wins]').innerHTML=[0,1].map(k=>`<i class="${q.wins>k?'on':''}"></i>`).join('')+(q.wins>2?`<b style="font-size:16px">${q.wins}</b>`:'');
+    el.querySelector('[data-start]').classList.toggle('hide',S.starter!==i);
+    const why=lostReason(i);
+    el.classList.toggle('lost',!!why);
+    el.querySelector('[data-why]').textContent=why;
+  }
+  $('game').textContent='Partida '+S.game;
+  $('bUndo').disabled=!hist.length;
+  save();
+}
+
+/* Cambios con acumulado visible */
+const dTimers=[null,null],dSum=[0,0];
+function change(i,d){
+  snap();
+  S.p[i].life+=d;
+  dSum[i]+=d;
+  const el=$('p'+i).querySelector('[data-delta]');
+  el.textContent=(dSum[i]>0?'+':'')+dSum[i];
+  el.classList.add('show');
+  clearTimeout(dTimers[i]);
+  dTimers[i]=setTimeout(()=>{el.classList.remove('show');dSum[i]=0},1800);
+  if(navigator.vibrate)try{navigator.vibrate(8)}catch(e){}
+  render();
+}
+
+function bindPlayer(i,el){
+  el.querySelectorAll('.tap').forEach(b=>{
+    const d=+b.dataset.d;let hold=null,rep=null,long=false;
+    const stop=()=>{clearTimeout(hold);clearInterval(rep);hold=rep=null};
+    b.addEventListener('pointerdown',e=>{
+      e.preventDefault();long=false;stop();
+      hold=setTimeout(()=>{long=true;change(i,d*10);rep=setInterval(()=>change(i,d*10),700)},450);
+    });
+    b.addEventListener('pointerup',()=>{if(hold&&!long)change(i,d);stop()});
+    b.addEventListener('pointerleave',stop);
+    b.addEventListener('pointercancel',stop);
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();change(i,d)}});
+  });
+  el.querySelectorAll('.chip button').forEach(b=>b.addEventListener('click',()=>{
+    const k=b.dataset.k,v=S.p[i][k]+ +b.dataset.d;if(v<0)return;
+    snap();S.p[i][k]=v;
+    if(k==='cmd')S.p[i].life-= +b.dataset.d; /* el daño de comandante también quita vidas */
+    render();
+  }));
+  el.querySelector('[data-start]').addEventListener('click',()=>{snap();S.starter=1-i;render()});
+  el.querySelector('[data-next]').addEventListener('click',()=>finish(1-i));
+  el.querySelector('[data-revive]').addEventListener('click',undo);
+}
+
+function undo(){if(!hist.length)return;const old=JSON.parse(hist.pop());const rebuild=old.cfg.life!==S.cfg.life||old.cfg.extras!==S.cfg.extras;S=old;if(rebuild){buildPlayer(0);buildPlayer(1)}render()}
+
+function newGame(){S.p.forEach(q=>Object.assign(q,fresh(S.cfg.life)));}
+function finish(winner){
+  snap();
+  const loser=winner==null?null:1-winner;
+  if(winner!=null){S.p[winner].wins++;S.lastLoser=loser}
+  if(S.starter==null)S.starter=loser??0;
+  else S.starter=S.cfg.rule==='loser'&&loser!=null?loser:1-S.starter;
+  S.game++;newGame();close();render();
+}
+
+/* Hojas */
+const open=id=>{document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'));$(id).classList.add('open')};
+const close=()=>document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'));
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+document.querySelectorAll('.sheet:not(#sInst)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)close()}));
+
+$('bUndo').addEventListener('click',undo);
+$('bNew').addEventListener('click',()=>{
+  $('endBtns').innerHTML=[0,1].map(i=>`<button class="opt wide" data-w="${i}">${esc(S.cfg.names[i])}</button>`).join('')+`<button class="opt wide" data-w="">Nadie, solo reiniciar</button>`;
+  $('endBtns').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.w===''){snap();newGame();close();render()}else finish(+b.dataset.w)}));
+  open('sEnd');
+});
+
+function coinSheet(){
+  $('coin').textContent='?';$('coinTxt').textContent='Sortea o elige a mano.';
+  $('pickBtns').innerHTML=[0,1].map(i=>`<button class="opt wide${S.starter===i?' on':''}" data-pk="${i}">Empieza ${esc(S.cfg.names[i])}</button>`).join('');
+  $('pickBtns').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{snap();S.starter=+b.dataset.pk;close();render()}));
+  open('sCoin');
+}
+$('bCoin').addEventListener('click',coinSheet);
+$('bRoll').addEventListener('click',()=>{
+  const c=$('coin'),r=new Uint32Array(1);crypto.getRandomValues(r);const w=r[0]%2;
+  c.classList.remove('spin');void c.offsetWidth;c.classList.add('spin');c.textContent='';
+  setTimeout(()=>{c.textContent=S.cfg.names[w].slice(0,1).toUpperCase();$('coinTxt').textContent='Empieza '+S.cfg.names[w];snap();S.starter=w;render();
+    $('pickBtns').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.pk===w))},900);
+});
+
+function settings(){
+  $('lifeOpts').innerHTML=LIVES.map(([v])=>`<button class="opt${S.cfg.life===v?' on':''}" data-l="${v}">${v}</button>`).join('');
+  $('lifeHint').textContent=(LIVES.find(l=>l[0]===S.cfg.life)||[0,'Personalizado'])[1]+'. Cambiarlo reinicia la partida actual.';
+  $('ruleOpts').innerHTML=RULES.map(([k,t])=>`<button class="opt wide${S.cfg.rule===k?' on':''}" data-r="${k}">${t}</button>`).join('');
+  $('ruleHint').textContent=S.cfg.rule==='alt'?'Cada partida empieza el que no empezó la anterior.':'En torneo, el que pierde elige; casi siempre elige empezar.';
+  $('players').innerHTML=[1,0].map(i=>`<div class="pl"><input id="nm${i}" maxlength="16" value="${esc(S.cfg.names[i])}" aria-label="Nombre ${i?'de tu lado':'del rival'}"><div class="row">${COLORS.map(([c,t])=>`<button class="sw c-${c}${S.cfg.colors[i]===c?' on':''}" data-p="${i}" data-c="${c}" aria-label="${t}"></button>`).join('')}</div><p>${i?'Tu lado (abajo)':'Lado del rival (arriba, girado)'}</p></div>`).join('<div style="height:10px"></div>');
+  $('extraOpts').innerHTML=[['auto','Según formato'],['all','Veneno y comandante'],['none','Ninguno']].map(([k,t])=>`<button class="opt${S.cfg.extras===k?' on':''}" data-x="${k}">${t}</button>`).join('');
+  $('lifeOpts').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{snap();S.cfg.life=+b.dataset.l;newGame();rebuild();settings()}));
+  $('ruleOpts').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.cfg.rule=b.dataset.r;save();settings()}));
+  $('extraOpts').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.cfg.extras=b.dataset.x;rebuild();settings()}));
+  document.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{S.cfg.colors[+b.dataset.p]=b.dataset.c;rebuild();settings()}));
+  [0,1].forEach(i=>$('nm'+i).addEventListener('input',e=>{S.cfg.names[i]=e.target.value.trim()||(i?'Yo':'Rival');rebuild()}));
+}
+function rebuild(){buildPlayer(0);buildPlayer(1);render()}
+$('bSet').addEventListener('click',()=>{settings();open('sSet')});
+$('bResetMatch').addEventListener('click',()=>{snap();S.p.forEach(q=>q.wins=0);S.game=1;S.starter=null;newGame();close();render();coinSheet()});
+
+/* Pantalla siempre encendida */
+let lock=null;
+async function wake(){try{if('wakeLock' in navigator&&!lock&&document.visibilityState==='visible'){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
+document.addEventListener('pointerdown',wake,{passive:true});
+document.addEventListener('visibilitychange',wake);
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* Instalación */
+const standalone=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone===true;
+const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let deferred=null;
+const instTab=ios=>{$('instIos').hidden=!ios;$('instAndroid').hidden=ios;$('tIos').classList.toggle('on',ios);$('tAnd').classList.toggle('on',!ios)};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('bInstall').hidden=false;$('andSteps').hidden=true});
+addEventListener('appinstalled',()=>{deferred=null;close()});
+$('bInstall').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('bInstall').hidden=true;$('andSteps').hidden=false});
+$('tAnd').addEventListener('click',()=>instTab(false));
+$('tIos').addEventListener('click',()=>instTab(true));
+const afterInst=()=>{try{if($('never').checked)localStorage.setItem('mtg-no-inst','1')}catch(e){}close();if(S.starter==null)coinSheet()};
+$('bLater').addEventListener('click',afterInst);
+$('sInst').addEventListener('click',e=>{if(e.target===$('sInst'))afterInst()});
+$('bHowInst').addEventListener('click',()=>{instTab(isIos);open('sInst')});
+let noInst=false;try{noInst=localStorage.getItem('mtg-no-inst')==='1'}catch(e){}
+
+rebuild();
+if(!standalone&&!noInst){instTab(isIos);open('sInst')}
+else if(S.starter==null)coinSheet();
+}
+</script>
+</body>
+</html>
