@@ -3,6 +3,9 @@ name: Compilar APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -27,7 +30,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets/www/icons
           cp index.html manifest.webmanifest nosleep.mp4 android/app/src/main/assets/www/
-          cp icons/*.png icons/*.svg android/app/src/main/assets/www/icons/
+          cp icons/icon-*.png icons/apple-touch-icon.png icons/icon.svg android/app/src/main/assets/www/icons/
 
       - name: Compilar
         working-directory: android
