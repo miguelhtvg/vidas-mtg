@@ -380,7 +380,7 @@ vid.src='nosleep.mp4';vid.muted=true;vid.loop=true;vid.playsInline=true;
 vid.setAttribute('playsinline','');vid.setAttribute('muted','');vid.setAttribute('aria-hidden','true');
 vid.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1';
 document.body.appendChild(vid);
-let needVideo=ios||!('wakeLock' in navigator);
+let needVideo=!/VidasMTGApp/.test(navigator.userAgent)&&(ios||!('wakeLock' in navigator)); /* en el APK la pantalla la mantiene encendida Android */
 async function wake(){
   if(document.visibilityState!=='visible')return;
   if('wakeLock' in navigator&&!lock){
@@ -399,7 +399,8 @@ wake();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* Instalación */
-const standalone=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone===true;
+const inApp=/VidasMTGApp/.test(navigator.userAgent);
+const standalone=inApp||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone===true;
 const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let deferred=null;
 const instTab=ios=>{$('instIos').hidden=!ios;$('instAndroid').hidden=ios;$('tIos').classList.toggle('on',ios);$('tAnd').classList.toggle('on',!ios)};
@@ -411,6 +412,7 @@ $('tIos').addEventListener('click',()=>instTab(true));
 const afterInst=()=>{try{if($('never').checked)localStorage.setItem('mtg-no-inst','1')}catch(e){}close();if(S.starter==null)coinSheet()};
 $('bLater').addEventListener('click',afterInst);
 $('sInst').addEventListener('click',e=>{if(e.target===$('sInst'))afterInst()});
+if(inApp)$('bHowInst').hidden=true;
 $('bHowInst').addEventListener('click',()=>{instTab(isIos);open('sInst')});
 let noInst=false;try{noInst=localStorage.getItem('mtg-no-inst')==='1'}catch(e){}
 
