@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+# Una sola compilación a la vez para que las versiones no se pisen
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -49,5 +54,6 @@ jobs:
           body: |
             APK para Android. Descarga `vidas-mtg.apk` en el móvil y ábrelo para instalarlo.
             Si Android lo pide, permite instalar apps de esta fuente.
+          target_commitish: ${{ github.sha }}
           files: vidas-mtg.apk
           make_latest: true
