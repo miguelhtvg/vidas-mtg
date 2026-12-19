@@ -385,7 +385,7 @@ async function wake(){
   if(document.visibilityState!=='visible')return;
   if('wakeLock' in navigator&&!lock){
     try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null;if(document.visibilityState==='visible')setTimeout(wake,500)})}
-    catch(e){lock=null;needVideo=true}
+    catch(e){lock=null;needVideo=!/VidasMTGApp/.test(navigator.userAgent)}
   }
   if(needVideo&&vid.paused){try{await vid.play()}catch(e){}}
 }
